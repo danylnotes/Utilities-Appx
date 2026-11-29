@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: utilities-appx-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python seed_data.py
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:///./utilities_appx.db
+      - key: UPLOAD_DIR
+        value: ./uploads
+    healthCheckPath: /api/health

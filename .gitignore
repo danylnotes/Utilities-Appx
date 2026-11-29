@@ -7,11 +7,10 @@ __pycache__/
 venv/
 env/
 *.egg-info/
-dist/
 build/
 .pytest_cache/
-*.db
-*.sqlite
+# SQLite DB is tracked — it IS the database on GitHub
+# *.db  ← intentionally included
 
 # Node
 node_modules/

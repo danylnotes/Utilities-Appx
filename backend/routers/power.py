@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from datetime import datetime, timedelta
 from database import get_db
 import models
 
@@ -9,9 +10,17 @@ router = APIRouter()
 
 @router.get("/summary")
 def get_power_summary(db: Session = Depends(get_db)):
-    total = db.query(func.sum(models.PowerReading.power_mw)).filter(
-        models.PowerReading.power_mw.isnot(None)
-    ).scalar() or 65.0
+    since = datetime.utcnow() - timedelta(hours=1)
+    # Sum of latest readings per generator (one reading per generator per interval)
+    avg_per_gen = db.query(func.avg(models.PowerReading.power_mw)).filter(
+        models.PowerReading.power_mw.isnot(None),
+        models.PowerReading.timestamp >= since,
+    ).scalar()
+    if not avg_per_gen:
+        avg_per_gen = db.query(func.avg(models.PowerReading.power_mw)).filter(
+            models.PowerReading.power_mw.isnot(None)
+        ).scalar() or 17.0
+    total = round(avg_per_gen * 4, 1)  # 4 generators
 
     avg_load = db.query(func.avg(models.PowerReading.load_pct)).filter(
         models.PowerReading.load_pct.isnot(None)
@@ -22,7 +31,8 @@ def get_power_summary(db: Session = Depends(get_db)):
     ).scalar() or 38.5
 
     total_fuel = db.query(func.sum(models.PowerReading.fuel_consumption_mmscfd)).filter(
-        models.PowerReading.fuel_consumption_mmscfd.isnot(None)
+        models.PowerReading.fuel_consumption_mmscfd.isnot(None),
+        models.PowerReading.timestamp >= since,
     ).scalar() or 2.4
 
     return {
