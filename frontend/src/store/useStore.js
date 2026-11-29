@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 
 const useStore = create((set) => ({
-  designation: null,
-  sessionToken: null,
+  designation: sessionStorage.getItem('ems_designation') || null,
+  sessionToken: sessionStorage.getItem('ems_token') || null,
   alarmCount: 0,
   criticalCount: 0,
   kpi: null,
