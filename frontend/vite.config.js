@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  base: '/Utilities_Appx/',
+  base: '/Utilities-Appx/',
   server: {
     port: 5173,
     proxy: {
