@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react'
 import { FlaskConical, Play, FileText, AlertTriangle, Loader2, ChevronRight, Clock } from 'lucide-react'
-import { simulation } from '../api/client'
 import useStore from '../store/useStore'
 import { format } from 'date-fns'
 
@@ -11,8 +10,130 @@ const SEV_BADGE = {
   low:      'bg-green-50 text-green-700 border-green-200',
 }
 
+const DEMO_SCENARIOS = [
+  {
+    key: 'boiler_trip',
+    name: 'Boiler Trip',
+    severity: 'critical',
+    description: 'Simulate sudden trip of one boiler unit and assess impact on HPS header pressure and steam balance.',
+  },
+  {
+    key: 'hps_letdown_failure',
+    name: 'HPS Letdown Valve Failure',
+    severity: 'high',
+    description: 'PRV between HPS and MPS fails closed — model impact on MPS consumers and emergency routing.',
+  },
+  {
+    key: 'power_reduction',
+    name: 'Power Demand Reduction',
+    severity: 'medium',
+    description: 'Planned 20% reduction in power generation and downstream effect on steam turbine extraction.',
+  },
+  {
+    key: 'max_demand',
+    name: 'Peak Demand Scenario',
+    severity: 'high',
+    description: 'All process units running at 110% capacity — assess steam and power system margins.',
+  },
+  {
+    key: 'n2_compressor_trip',
+    name: 'N₂ Compressor Trip',
+    severity: 'medium',
+    description: 'Single nitrogen compressor trips offline — assess header pressure drop and backup response.',
+  },
+  {
+    key: 'fuel_gas_shortage',
+    name: 'Fuel Gas Shortage',
+    severity: 'high',
+    description: 'Pipeline gas supply drops 40% — model impact on boiler firing and steam generation capacity.',
+  },
+]
+
+const DEMO_RESULTS = {
+  boiler_trip: {
+    impact_summary: { steam_delta_th: -164.0, power_delta_mw: -18.5, hps_pressure_simulated_bar: 38.1, demand_shortfall_th: 42.0, scenario_severity: 'critical' },
+    key_findings: [
+      'HPS header pressure drops from 40.5 to 38.1 bar — approaching low-pressure alarm threshold of 38.0 bar.',
+      'Steam deficit of 164 T/h forces immediate load shedding on non-critical MPS consumers.',
+      'T56 header collapses within 8 minutes without PRV re-routing from LPS.',
+      'Power generation falls 18.5 MW as extraction steam to turbine is curtailed.',
+      'Recommended action: initiate fast-start of standby boiler within 4 minutes to prevent header collapse.',
+    ],
+    report_text: `BOILER TRIP IMPACT ASSESSMENT\n\nScenario: Sudden trip of Boiler 36-B-001A (164 T/h capacity)\nTimestamp: Simulated against current operational dataset\n\nEXECUTIVE SUMMARY\nThe loss of Boiler 36-B-001A creates an immediate 164 T/h deficit in the HPS header. This represents approximately 33% of total generation capacity. The HPS header pressure is projected to decline from 40.5 bar to 38.1 bar within 6 minutes, approaching the low-pressure alarm setpoint of 38.0 bar.\n\nIMPACT ANALYSIS\nThe steam balance analysis shows the remaining two boilers (36-B-001B and 36-B-001C) can sustain 328 T/h combined, against a current demand of 450 T/h. The resulting 122 T/h shortfall must be managed through demand-side curtailment.\n\nPRIORITY LOAD SHEDDING SEQUENCE\n1. 33-CW (66.6 T/h) — cooling water pumps can sustain on reduced steam for 15 min\n2. 41-IPA (53.0 T/h) — temporary isolation acceptable\n3. Non-essential MPS consumers — reduce by 30%\n\nRECOVERY PATH\nFast-start the standby HRSG within 4 minutes. Full pressure recovery expected in 22 minutes assuming no secondary trips. Monitor T56 header closely as it has least buffering capacity.`,
+  },
+  hps_letdown_failure: {
+    impact_summary: { steam_delta_th: -18.0, power_delta_mw: -4.0, hps_pressure_simulated_bar: 41.2, demand_shortfall_th: 18.0, scenario_severity: 'high' },
+    key_findings: [
+      'MPS header pressure rises to 17.8 bar as letdown supply is interrupted — safety valve lift risk.',
+      'MPS consumer shortfall of 18 T/h affects 04-CCR (58.5 T/h) most critically.',
+      'Emergency rerouting via bypass PRV can partially compensate within 3 minutes.',
+      'HPS header pressure climbs to 41.2 bar — within normal range but trending high.',
+      'Recommend immediate manual bypass opening and reduce HPS consumer loads by 10%.',
+    ],
+    report_text: `HPS LETDOWN VALVE FAILURE — IMPACT ASSESSMENT\n\nScenario: PRV between HPS (T52) and MPS (T54) fails in closed position.\n\nIMMEDIATE EFFECTS\nWith the primary letdown path blocked, MPS supply is reduced by approximately 18 T/h. The MPS header pressure drops from 16.5 bar toward 14.8 bar within 5 minutes. This triggers low-pressure alarms on 04-CCR and 02-NHT.\n\nMitigation options exist via two bypass routes — manual valve MV-5401 and the motorised bypass PRV-5402. Opening MV-5401 restores approximately 12 T/h within 90 seconds.\n\nSAFETY CONSIDERATIONS\nHPS header may see slight pressure rise (up to 41.5 bar) as the letdown demand disappears. This remains within safe operating range but should be monitored.`,
+  },
+  power_reduction: {
+    impact_summary: { steam_delta_th: -12.0, power_delta_mw: -13.0, hps_pressure_simulated_bar: 40.3, demand_shortfall_th: 0, scenario_severity: 'medium' },
+    key_findings: [
+      'Power generation reduced to 52 MW — within acceptable minimum stable load limits.',
+      'Steam extraction from turbines drops 12 T/h, slightly improving LPS header pressure.',
+      'No demand shortfall expected — steam balance remains positive at all headers.',
+      'Fuel gas consumption reduces by 0.37 MMSCFD — cost saving opportunity.',
+      'Grid export capacity drops below contract minimum; notify grid operator 30 min in advance.',
+    ],
+    report_text: `POWER DEMAND REDUCTION — IMPACT ASSESSMENT\n\nScenario: Planned 20% reduction in power generation (from 65 MW to 52 MW).\n\nThis is a managed scenario with low system risk. The main considerations are contractual (grid export obligations) and thermal (maintaining boiler minimum firing rates).\n\nSTEAM SYSTEM EFFECTS\nTurbine extraction steam reduces by 12 T/h across LPS and MPS stages. This marginally increases header pressures — LPS from 4.2 to 4.4 bar — which is beneficial for downstream consumers.\n\nFUEL SAVINGS\nAt reduced load, estimated fuel gas saving of 0.37 MMSCFD corresponds to approximately $18,000 per day at current tariffs.\n\nRECOMMENDATIONS\nProceed with planned reduction. Notify grid operator. Monitor boiler flame stability at reduced firing rates.`,
+  },
+  max_demand: {
+    impact_summary: { steam_delta_th: 45.0, power_delta_mw: 7.0, hps_pressure_simulated_bar: 39.2, demand_shortfall_th: 28.0, scenario_severity: 'high' },
+    key_findings: [
+      'Steam demand at 110% capacity reaches 495 T/h — exceeding current generation of 467 T/h.',
+      'HPS header pressure projected to drop to 39.2 bar within 12 minutes.',
+      'T56 and LPS headers show earliest shortfall risk — combined deficit 28 T/h.',
+      'All three boilers must run at maximum continuous rating (MCR) simultaneously.',
+      'Recommend pre-positioning standby HRSG and deferring any planned maintenance.',
+    ],
+    report_text: `PEAK DEMAND SCENARIO — IMPACT ASSESSMENT\n\nScenario: All process units operating at 110% of design capacity.\n\nAt peak demand, total steam consumption reaches approximately 495 T/h against a maximum generation capacity of 467 T/h (all boilers at MCR). This creates a structural shortfall of 28 T/h that cannot be resolved without additional generation.\n\nCRITICAL CONSTRAINTS\nBoilers are already operating near MCR. Any further demand increase or a single equipment trip in this scenario would result in rapid header collapse.\n\nMITIGATION OPTIONS\n1. Defer non-critical maintenance start-ups\n2. Activate standby HRSG (adds up to 200 T/h)\n3. Negotiate demand reduction with 33-CW and 41-IPA\n\nThis scenario is HIGH RISK and should trigger a formal management of change review before any planned peak demand event.`,
+  },
+  n2_compressor_trip: {
+    impact_summary: { steam_delta_th: 0, power_delta_mw: -0.8, hps_pressure_simulated_bar: 40.5, demand_shortfall_th: 0, scenario_severity: 'medium' },
+    key_findings: [
+      'Nitrogen header pressure drops from 6.8 bar to 6.1 bar within 10 minutes.',
+      'Remaining compressor N2 Generator B sustains 2,410 Nm³/h — 52% of demand.',
+      'Backup cylinder supply activates automatically but limited to 4 hours autonomy.',
+      'Non-critical N2 purging operations should be suspended immediately.',
+      'No impact on steam or power systems. Recommend fast-start backup unit within 30 minutes.',
+    ],
+    report_text: `N₂ COMPRESSOR TRIP — IMPACT ASSESSMENT\n\nScenario: N2 Generator A (2,500 Nm³/h capacity) trips offline unexpectedly.\n\nThe nitrogen system has redundancy through N2 Generator B and a cylinder backup. However, combined remaining capacity (2,410 Nm³/h) is insufficient to meet peak demand of 4,820 Nm³/h.\n\nPRIORITY NITROGEN CONSUMERS\n1. Instrument purging (safety-critical) — maintain at all times\n2. Catalyst blanket (04-CCR) — reduce by 20% acceptable short-term\n3. Tank blanketing — reduce to minimum\n\nSteam and power systems are unaffected by this scenario.`,
+  },
+  fuel_gas_shortage: {
+    impact_summary: { steam_delta_th: -98.0, power_delta_mw: -11.0, hps_pressure_simulated_bar: 38.8, demand_shortfall_th: 55.0, scenario_severity: 'high' },
+    key_findings: [
+      'Fuel gas supply drops 40% — boiler firing rate must be reduced proportionally.',
+      'Steam generation capacity falls from 495 to 397 T/h against demand of 452 T/h.',
+      'HPS header pressure projected to stabilise at 38.8 bar — just above alarm limit.',
+      'Fuel oil backup firing can substitute up to 60% of fuel gas calorific demand.',
+      'Immediate switch to dual-fuel firing recommended; notify fuel oil day tank team.',
+    ],
+    report_text: `FUEL GAS SHORTAGE — IMPACT ASSESSMENT\n\nScenario: Pipeline gas supply reduces by 40% (from 1.84 to 1.10 MMSCFD).\n\nThis is a medium-to-high severity scenario with a viable mitigation path via dual-fuel firing.\n\nSTEAM GENERATION IMPACT\nAt reduced fuel gas supply, boilers are constrained to approximately 60% of their thermal input rating on gas alone. Combined with fuel oil backup firing capability, effective generation capacity can be maintained at ~430 T/h — still below the 452 T/h demand, requiring 22 T/h of load shedding.\n\nFUEL OIL STRATEGY\nSwitch all three boilers to dual-fuel mode. Fuel oil consumption will increase by approximately 3.8 T/h. Confirm adequate fuel oil storage before committing to extended dual-fuel operation.\n\nDURATION MANAGEMENT\nIf shortage lasts >8 hours, review fuel oil tank inventory. At 74% (5,550 m³ available), autonomy is approximately 24 hours at increased firing rate.`,
+  },
+}
+
+function runDemoSimulation(scenarioKey, scenarioName, designation) {
+  const result = DEMO_RESULTS[scenarioKey]
+  if (!result) return null
+  return {
+    ...result,
+    id: Date.now(),
+    scenario_name: scenarioName,
+    scenario_type: scenarioKey,
+    designation,
+    created_at: new Date().toISOString(),
+    dataset_version: 'demo-v1.0',
+  }
+}
+
 export default function Simulation() {
-  const [scenarios, setScenarios] = useState([])
+  const [scenarios] = useState(DEMO_SCENARIOS)
   const [selected, setSelected] = useState('')
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState(null)
@@ -20,27 +141,16 @@ export default function Simulation() {
   const [viewSim, setViewSim] = useState(null)
   const { designation } = useStore()
 
-  useEffect(() => {
-    simulation.getScenarios().then(r => setScenarios(r.data)).catch(() => {})
-    simulation.getAll().then(r => setHistory(r.data)).catch(() => {})
-  }, [])
-
-  const runSim = async () => {
+  const runSim = () => {
     if (!selected) return
     setRunning(true); setResult(null); setViewSim(null)
-    try {
-      const res = await simulation.run({
-        scenario_name: scenarios.find(s => s.key === selected)?.name || selected,
-        scenario_type: selected,
-        parameters: {},
-        designation,
-      })
-      setResult(res.data)
-      simulation.getAll().then(r => setHistory(r.data)).catch(() => {})
-    } catch {
-      setResult({ error: 'Simulation failed. Please try again.' })
-    }
-    setRunning(false)
+    setTimeout(() => {
+      const scenario = scenarios.find(s => s.key === selected)
+      const res = runDemoSimulation(selected, scenario?.name || selected, designation)
+      setResult(res)
+      setHistory(prev => [res, ...prev].slice(0, 8))
+      setRunning(false)
+    }, 1800)
   }
 
   const displaySim = viewSim || result
