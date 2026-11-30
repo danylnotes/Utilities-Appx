@@ -88,27 +88,21 @@ export default function Login() {
             <p className="text-txt-2 text-sm">No password required for trial access.</p>
           </div>
 
-          <div className="space-y-2 mb-6">
-            {DESIGNATIONS.map(d => (
-              <button
-                key={d}
-                onClick={() => setSelected(d)}
-                className={`w-full text-left px-4 py-3 rounded-xl border transition-all text-sm flex items-center justify-between group ${
-                  selected === d
-                    ? 'border-accent bg-accent-light text-accent'
-                    : 'border-border bg-card text-txt hover:border-border-strong hover:shadow-card'
-                }`}
+          <div className="mb-6">
+            <label className="block text-xs font-medium text-txt-2 mb-1.5">Your role</label>
+            <div className="relative">
+              <select
+                value={selected}
+                onChange={e => setSelected(e.target.value)}
+                className="w-full appearance-none px-4 py-3 rounded-xl border border-border bg-card text-txt text-sm font-medium focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-3">
-                  <span className="text-base">{DESIGNATION_ICONS[d] || '👤'}</span>
-                  <span className="font-medium">{d}</span>
-                </div>
-                {selected === d
-                  ? <CheckCircle2 size={16} className="text-accent" />
-                  : <ChevronRight size={15} className="text-txt-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                }
-              </button>
-            ))}
+                <option value="" disabled>Select a designation…</option>
+                {DESIGNATIONS.map(d => (
+                  <option key={d} value={d}>{DESIGNATION_ICONS[d] || '👤'} {d}</option>
+                ))}
+              </select>
+              <ChevronRight size={15} className="absolute right-4 top-1/2 -translate-y-1/2 text-txt-3 rotate-90 pointer-events-none" />
+            </div>
           </div>
 
           {error && (
