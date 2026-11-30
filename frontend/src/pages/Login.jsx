@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flame, ChevronRight, Loader2, CheckCircle2 } from 'lucide-react'
-import { auth } from '../api/client'
 import useStore from '../store/useStore'
+
+const DESIGNATIONS = [
+  'Operator', 'Utility Engineer', 'Energy Manager',
+  'Maintenance Engineer', 'Plant Manager', 'Data Analyst', 'Administrator',
+]
 
 const DESIGNATION_ICONS = {
   'Operator':             '⚙️',
@@ -15,7 +19,6 @@ const DESIGNATION_ICONS = {
 }
 
 export default function Login() {
-  const [designations, setDesignations] = useState([])
   const [selected, setSelected] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -24,20 +27,15 @@ export default function Login() {
 
   useEffect(() => {
     if (sessionToken) navigate('/', { replace: true })
-    auth.getDesignations().then(r => setDesignations(r.data.designations)).catch(() => {})
   }, [])
 
-  const handleLogin = async () => {
+  const handleLogin = () => {
     if (!selected) { setError('Select a designation to continue.'); return }
-    setLoading(true); setError('')
-    try {
-      const res = await auth.createSession(selected)
-      setSession(res.data.session_token, res.data.designation)
+    setLoading(true)
+    setTimeout(() => {
+      setSession('demo-token-' + Date.now(), selected)
       navigate('/', { replace: true })
-    } catch {
-      setError('Failed to create session. Please try again.')
-    }
-    setLoading(false)
+    }, 400)
   }
 
   return (
@@ -91,7 +89,7 @@ export default function Login() {
           </div>
 
           <div className="space-y-2 mb-6">
-            {designations.map(d => (
+            {DESIGNATIONS.map(d => (
               <button
                 key={d}
                 onClick={() => setSelected(d)}
