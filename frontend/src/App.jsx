@@ -12,6 +12,7 @@ import Trends from './pages/Trends'
 import Alarms from './pages/Alarms'
 import Simulation from './pages/Simulation'
 import DataManagement from './pages/DataManagement'
+import Utilities from './pages/Utilities'
 
 function ProtectedRoute({ children }) {
   const sessionToken = useStore((s) => s.sessionToken)
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="alarms" element={<Alarms />} />
           <Route path="simulation" element={<Simulation />} />
           <Route path="data" element={<DataManagement />} />
+          <Route path="utilities" element={<Utilities />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

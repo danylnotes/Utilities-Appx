@@ -2,7 +2,7 @@ import React from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Flame, Zap, Share2, BarChart2,
-  TrendingUp, AlertTriangle, FlaskConical, Upload, LogOut,
+  TrendingUp, AlertTriangle, FlaskConical, Upload, LogOut, Wind,
 } from 'lucide-react'
 import useStore from '../../store/useStore'
 
@@ -16,6 +16,7 @@ const NAV = [
   { to: '/alarms',      icon: AlertTriangle,   label: 'Alarms' },
   { to: '/simulation',  icon: FlaskConical,    label: 'Simulation' },
   { to: '/data',        icon: Upload,          label: 'Data' },
+  { to: '/utilities',   icon: Wind,            label: 'Utilities' },
 ]
 
 export default function Sidebar() {
