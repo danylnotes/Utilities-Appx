@@ -1,56 +1,79 @@
 import React from 'react'
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
+import { TrendingUp, TrendingDown } from 'lucide-react'
 
-export default function KPICard({ title, value, unit, icon: Icon, trend, trendLabel, color = 'blue', status }) {
-  const colorMap = {
-    blue:   'text-blue-400  bg-blue-900/30  border-blue-700/40',
-    red:    'text-red-400   bg-red-900/30   border-red-700/40',
-    orange: 'text-orange-400 bg-orange-900/30 border-orange-700/40',
-    green:  'text-green-400 bg-green-900/30 border-green-700/40',
-    yellow: 'text-yellow-400 bg-yellow-900/30 border-yellow-700/40',
-    purple: 'text-purple-400 bg-purple-900/30 border-purple-700/40',
-  }
+const ICON_COLORS = {
+  green:  { bg: '#f0fdf4', icon: '#16a34a' },
+  red:    { bg: '#fef2f2', icon: '#dc2626' },
+  orange: { bg: '#fff7ed', icon: '#ea580c' },
+  blue:   { bg: '#eff6ff', icon: '#2563eb' },
+  purple: { bg: '#faf5ff', icon: '#7c3aed' },
+  amber:  { bg: '#fffbeb', icon: '#d97706' },
+  teal:   { bg: '#f0fdfa', icon: '#0d9488' },
+}
 
-  const statusColor = {
-    normal:   'bg-green-500',
-    warning:  'bg-yellow-500',
-    critical: 'bg-red-500 pulse-alarm',
-    offline:  'bg-gray-500',
-  }
+export default function KPICard({ title, value, unit = '', icon: Icon, color = 'green', trend, trendLabel, status = 'normal', spark }) {
+  const c = ICON_COLORS[color] || ICON_COLORS.green
+  const trendUp = trend > 0
+  const trendNeutral = trend === undefined || trend === null
 
   return (
-    <div className={`card border ${colorMap[color]} relative overflow-hidden`}>
-      <div className="flex items-start justify-between mb-3">
-        <div className={`p-2 rounded-lg border ${colorMap[color]}`}>
-          {Icon && <Icon size={18} />}
+    <div className="card hover:shadow-card-hover transition-shadow fade-in flex flex-col gap-3">
+      {/* Top row: icon + status dot */}
+      <div className="flex items-start justify-between">
+        <div
+          className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+          style={{ background: c.bg }}
+        >
+          <Icon size={18} style={{ color: c.icon }} />
         </div>
-        {status && (
-          <div className="flex items-center gap-1.5">
-            <span className={`w-2 h-2 rounded-full ${statusColor[status] || 'bg-gray-500'}`} />
-            <span className="text-xs text-slate-500 capitalize">{status}</span>
-          </div>
-        )}
+        <span
+          className={`w-2 h-2 rounded-full mt-1 flex-shrink-0 ${
+            status === 'critical' ? 'bg-red-500 pulse-alarm'
+            : status === 'warning' ? 'bg-amber-400'
+            : 'bg-green-400'
+          }`}
+        />
       </div>
 
-      <div className="mb-1">
-        <span className="text-2xl font-bold text-slate-100 font-mono">{value}</span>
-        {unit && <span className="text-sm text-slate-400 ml-1">{unit}</span>}
+      {/* Value */}
+      <div>
+        <div className="text-xs text-txt-3 mb-1 font-medium">{title}</div>
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-2xl font-bold text-txt leading-none tracking-tight">{value ?? '—'}</span>
+          {unit && <span className="text-xs text-txt-3 font-medium">{unit}</span>}
+        </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-slate-400">{title}</span>
-        {trend !== undefined && (
-          <span className={`flex items-center gap-1 text-xs font-mono ${
-            trend > 0 ? 'text-green-400' : trend < 0 ? 'text-red-400' : 'text-slate-500'
-          }`}>
-            {trend > 0 ? <TrendingUp size={12} /> : trend < 0 ? <TrendingDown size={12} /> : <Minus size={12} />}
-            {trendLabel || `${Math.abs(trend)}%`}
+      {/* Trend */}
+      {!trendNeutral && (
+        <div className="flex items-center gap-1.5">
+          <span className={trendUp ? 'trend-up' : 'trend-down'}>
+            {trendUp ? <TrendingUp size={10} className="inline mr-0.5" /> : <TrendingDown size={10} className="inline mr-0.5" />}
+            {Math.abs(trend).toFixed(1)}%
           </span>
-        )}
-      </div>
+          {trendLabel && <span className="text-xs text-txt-3">{trendLabel}</span>}
+        </div>
+      )}
 
-      {/* Decorative corner */}
-      <div className="absolute top-0 right-0 w-16 h-16 opacity-5 rounded-full bg-current transform translate-x-4 -translate-y-4" />
+      {/* Sparkline */}
+      {spark && (
+        <svg viewBox="0 0 80 24" className="w-full h-6" preserveAspectRatio="none">
+          <polyline
+            points={spark.map((v, i) => {
+              const max = Math.max(...spark), min = Math.min(...spark)
+              const x = (i / (spark.length - 1)) * 80
+              const y = 24 - ((v - min) / (max - min || 1)) * 20
+              return `${x},${y}`
+            }).join(' ')}
+            fill="none"
+            stroke={c.icon}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity="0.7"
+          />
+        </svg>
+      )}
     </div>
   )
 }

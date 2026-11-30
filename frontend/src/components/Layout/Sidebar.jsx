@@ -7,88 +7,79 @@ import {
 import useStore from '../../store/useStore'
 
 const NAV = [
-  { to: '/',           icon: LayoutDashboard, label: 'Overview' },
-  { to: '/steam',      icon: Flame,           label: 'Steam' },
-  { to: '/power',      icon: Zap,             label: 'Power' },
-  { to: '/network',    icon: Share2,          label: 'Network' },
-  { to: '/consumption',icon: BarChart2,       label: 'Consumption' },
-  { to: '/trends',     icon: TrendingUp,      label: 'Trends' },
-  { to: '/alarms',     icon: AlertTriangle,   label: 'Alarms' },
-  { to: '/simulation', icon: FlaskConical,    label: 'Simulation' },
-  { to: '/data',       icon: Upload,          label: 'Data Mgmt' },
+  { to: '/',            icon: LayoutDashboard, label: 'Overview' },
+  { to: '/steam',       icon: Flame,           label: 'Steam' },
+  { to: '/power',       icon: Zap,             label: 'Power' },
+  { to: '/network',     icon: Share2,          label: 'Network' },
+  { to: '/consumption', icon: BarChart2,       label: 'Consumption' },
+  { to: '/trends',      icon: TrendingUp,      label: 'Trends' },
+  { to: '/alarms',      icon: AlertTriangle,   label: 'Alarms' },
+  { to: '/simulation',  icon: FlaskConical,    label: 'Simulation' },
+  { to: '/data',        icon: Upload,          label: 'Data' },
 ]
 
-export default function Sidebar({ collapsed }) {
+export default function Sidebar() {
   const { designation, alarmCount, criticalCount, clearSession } = useStore()
   const navigate = useNavigate()
-
-  const handleLogout = () => {
-    clearSession()
-    navigate('/login')
-  }
+  const initials = designation ? designation.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : 'U'
 
   return (
-    <aside
-      className={`flex flex-col bg-ems-card border-r border-ems-border transition-all duration-300 ${
-        collapsed ? 'w-16' : 'w-56'
-      } min-h-screen`}
-    >
+    <aside className="flex flex-col items-center w-[60px] min-h-screen bg-sidebar flex-shrink-0 py-3 gap-1">
       {/* Logo */}
-      <div className="flex items-center gap-3 px-4 py-5 border-b border-ems-border">
-        <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
-          <Flame size={16} className="text-white" />
-        </div>
-        {!collapsed && (
-          <div>
-            <div className="text-sm font-bold text-white leading-tight">Utilities</div>
-            <div className="text-xs text-blue-400 font-mono">_Appx EMS</div>
-          </div>
-        )}
+      <div className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center mb-4 flex-shrink-0">
+        <Flame size={18} className="text-white" />
       </div>
 
-      {/* Nav */}
-      <nav className="flex-1 py-4 space-y-1 px-2">
+      {/* Nav icons */}
+      <nav className="flex flex-col items-center gap-1 flex-1">
         {NAV.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
             end={to === '/'}
+            title={label}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm font-medium group ${
+              `relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors group ${
                 isActive
-                  ? 'bg-blue-600/20 text-blue-400 border border-blue-700/40'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-ems-muted/50'
+                  ? 'bg-accent text-white'
+                  : 'text-[#888] hover:text-white hover:bg-sidebar-hover'
               }`
             }
           >
-            <Icon size={18} className="flex-shrink-0" />
-            {!collapsed && <span>{label}</span>}
-            {!collapsed && label === 'Alarms' && alarmCount > 0 && (
-              <span className={`ml-auto text-xs px-1.5 py-0.5 rounded-full font-bold ${
-                criticalCount > 0 ? 'bg-red-700 text-red-100 pulse-alarm' : 'bg-orange-700 text-orange-100'
-              }`}>
-                {alarmCount}
+            <Icon size={18} />
+            {label === 'Alarms' && alarmCount > 0 && (
+              <span className={`absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full text-[9px] font-bold flex items-center justify-center ${
+                criticalCount > 0 ? 'bg-red-500 pulse-alarm' : 'bg-orange-400'
+              } text-white`}>
+                {alarmCount > 9 ? '9' : alarmCount}
               </span>
             )}
+            {/* Tooltip */}
+            <span className="absolute left-full ml-2 px-2 py-1 bg-txt text-white text-xs rounded-md opacity-0 group-hover:opacity-100 pointer-events-none whitespace-nowrap z-50 transition-opacity">
+              {label}
+            </span>
           </NavLink>
         ))}
       </nav>
 
-      {/* User info */}
-      <div className="border-t border-ems-border p-3">
-        {!collapsed && (
-          <div className="mb-2">
-            <div className="text-xs text-slate-500">Logged in as</div>
-            <div className="text-xs font-medium text-slate-300 truncate">{designation}</div>
-          </div>
-        )}
+      {/* User avatar + logout */}
+      <div className="flex flex-col items-center gap-2">
         <button
-          onClick={handleLogout}
-          className="flex items-center gap-2 text-slate-500 hover:text-red-400 text-xs transition-colors w-full"
+          onClick={() => { clearSession(); navigate('/login') }}
+          title="Logout"
+          className="w-10 h-10 rounded-xl flex items-center justify-center text-[#888] hover:text-red-400 hover:bg-sidebar-hover transition-colors group"
         >
-          <LogOut size={14} />
-          {!collapsed && <span>Logout</span>}
+          <LogOut size={16} />
+          <span className="absolute left-full ml-2 px-2 py-1 bg-txt text-white text-xs rounded-md opacity-0 group-hover:opacity-100 pointer-events-none whitespace-nowrap z-50 transition-opacity">
+            Logout
+          </span>
         </button>
+        <div
+          title={designation}
+          className="w-9 h-9 rounded-full bg-accent/20 border-2 border-accent/40 flex items-center justify-center text-xs font-bold text-accent flex-shrink-0"
+        >
+          {initials}
+        </div>
       </div>
     </aside>
   )

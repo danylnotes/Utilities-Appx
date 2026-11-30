@@ -1,14 +1,24 @@
 import React, { useEffect, useState } from 'react'
-import { Flame, ArrowDown } from 'lucide-react'
+import { Flame, MoreHorizontal, ArrowUpRight } from 'lucide-react'
 import { steam } from '../api/client'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, CartesianGrid } from 'recharts'
 
-const HEADER_COLORS = { HPS: '#ef4444', MPS: '#f97316', LPS: '#22c55e', T56: '#a3e635' }
-const HEADER_LIMITS = {
-  HPS: { min: 38.0, max: 42.0 },
-  MPS: { min: 15.0, max: 18.0 },
-  LPS: { min: 3.5, max: 5.0 },
-  T56: { min: 1.5, max: 2.5 },
+const HEADER_COLORS = { HPS: '#dc2626', MPS: '#ea580c', LPS: '#16a34a', T56: '#7c3aed' }
+const HEADER_LIMITS = { HPS: { min: 38.0, max: 42.0 }, MPS: { min: 15.0, max: 18.0 }, LPS: { min: 3.5, max: 5.0 }, T56: { min: 1.5, max: 2.5 } }
+
+function ChartTip({ active, payload, label }) {
+  if (!active || !payload?.length) return null
+  return (
+    <div className="bg-card border border-border rounded-xl p-3 shadow-dropdown text-xs">
+      <div className="font-semibold text-txt mb-1">{label}</div>
+      {payload.map(p => (
+        <div key={p.name} className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full" style={{ background: p.fill }} />
+          <span className="text-txt-2">{p.value?.toFixed(1)} T/h</span>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export default function SteamManagement() {
@@ -19,144 +29,168 @@ export default function SteamManagement() {
 
   useEffect(() => {
     steam.getBalance().then(r => setBalance(r.data)).catch(() => {})
-    steam.getConsumers(activeHeader).then(r => setConsumers(r.data)).catch(() => {})
     steam.getGenerators().then(r => setGenerators(r.data)).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    steam.getConsumers(activeHeader).then(r => setConsumers(r.data)).catch(() => {})
   }, [activeHeader])
 
   const headers = Object.entries(balance)
-  const filteredConsumers = consumers.filter(c => c.steam_header === activeHeader).sort((a, b) => b.total_flow_th - a.total_flow_th)
+  const filteredConsumers = consumers.filter(c => c.steam_header === activeHeader).sort((a, b) => b.total_flow_th - a.total_flow_th).slice(0, 12)
   const totalConsFlow = filteredConsumers.reduce((s, c) => s + c.total_flow_th, 0)
+  const color = HEADER_COLORS[activeHeader]
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-white">Steam Management</h1>
-        <p className="text-xs text-slate-400 mt-0.5">Generation, distribution, and consumption across all steam headers</p>
+    <div className="space-y-5 max-w-7xl">
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="text-xs text-txt-3 mb-0.5">Generation, distribution, and consumption</div>
+          <h1 className="text-2xl font-bold text-txt">Steam Management</h1>
+        </div>
       </div>
 
-      {/* Header selector */}
+      {/* Header selector tabs */}
       <div className="flex gap-2">
         {['HPS', 'MPS', 'LPS', 'T56'].map(h => (
           <button
             key={h}
             onClick={() => setActiveHeader(h)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium border transition-all ${
-              activeHeader === h
-                ? 'border-opacity-100 text-white'
-                : 'border-ems-border text-slate-400 hover:text-slate-200'
+            className={`px-5 py-2 rounded-full text-sm font-semibold border transition-all ${
+              activeHeader === h ? 'text-white border-transparent' : 'border-border text-txt-2 bg-card hover:border-border-strong'
             }`}
-            style={activeHeader === h ? { borderColor: HEADER_COLORS[h], background: HEADER_COLORS[h] + '20', color: HEADER_COLORS[h] } : {}}
+            style={activeHeader === h ? { background: HEADER_COLORS[h] } : {}}
           >
             {h}
           </button>
         ))}
       </div>
 
-      {/* Header balance cards */}
+      {/* Header summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {headers.map(([header, data]) => {
-          const color = HEADER_COLORS[header]
+          const c = HEADER_COLORS[header]
           const limits = HEADER_LIMITS[header]
           const pressOk = data.avg_pressure_bar == null || (data.avg_pressure_bar >= limits.min && data.avg_pressure_bar <= limits.max)
+          const isActive = header === activeHeader
           return (
-            <div
+            <button
               key={header}
-              className="card cursor-pointer border transition-all"
-              style={{ borderColor: activeHeader === header ? color : '#1f2937' }}
               onClick={() => setActiveHeader(header)}
+              className={`card text-left hover:shadow-card-hover transition-all ${isActive ? 'ring-2' : ''}`}
+              style={isActive ? { ringColor: c } : {}}
             >
-              <div className="text-xs font-bold mb-2" style={{ color }}>{header} Header</div>
-              <div className="space-y-1 text-xs">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: c }} />
+                  <span className="text-sm font-bold text-txt">{header}</span>
+                </div>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${pressOk ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+                  {pressOk ? 'Normal' : 'Alert'}
+                </span>
+              </div>
+              <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Generation</span>
-                  <span className="font-mono text-slate-200">{data.generation_th} T/h</span>
+                  <span className="text-txt-3">Generation</span>
+                  <span className="font-mono font-semibold text-txt">{data.generation_th} T/h</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Consumption</span>
-                  <span className="font-mono text-slate-200">{data.consumption_th} T/h</span>
+                  <span className="text-txt-3">Consumption</span>
+                  <span className="font-mono font-semibold text-txt">{data.consumption_th} T/h</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Balance</span>
-                  <span className={`font-mono font-bold ${data.balance_th >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                    {data.balance_th > 0 ? '+' : ''}{data.balance_th} T/h
+                <div className="flex justify-between pt-1 border-t border-border">
+                  <span className="text-txt-3">Balance</span>
+                  <span className={`font-mono font-bold ${data.balance_th >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {data.balance_th >= 0 ? '+' : ''}{data.balance_th} T/h
                   </span>
                 </div>
                 {data.avg_pressure_bar && (
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Pressure</span>
-                    <span className={`font-mono ${pressOk ? 'text-green-400' : 'text-red-400'}`}>
-                      {data.avg_pressure_bar} bar
-                    </span>
+                    <span className="text-txt-3">Pressure</span>
+                    <span className={`font-mono ${pressOk ? 'text-green-600' : 'text-red-600'}`}>{data.avg_pressure_bar} bar</span>
                   </div>
                 )}
               </div>
-            </div>
+            </button>
           )
         })}
       </div>
 
       {/* Generators */}
       <div className="card">
-        <h3 className="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
-          <Flame size={14} className="text-red-400" /> Steam Generators
-        </h3>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <div className="text-xs text-txt-3 mb-0.5">Active sources</div>
+            <div className="text-sm font-semibold text-txt">Steam Generators</div>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-3">
           {generators.map(g => (
-            <div key={g.asset_id} className="bg-ems-muted/30 border border-ems-border rounded-lg px-4 py-2 text-xs">
-              <div className="font-bold text-slate-200 font-mono">{g.asset_id}</div>
-              <div className="text-red-400 font-mono">{g.total_flow_th} T/h</div>
+            <div key={g.asset_id} className="flex items-center gap-3 bg-surface border border-border rounded-xl px-4 py-3">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: '#fef2f2' }}>
+                <Flame size={15} className="text-red-500" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-txt font-mono">{g.asset_id}</div>
+                <div className="text-xs text-red-600 font-semibold">{g.total_flow_th} T/h</div>
+              </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Consumer chart */}
-      <div className="card">
-        <h3 className="text-sm font-semibold text-slate-300 mb-3">
-          {activeHeader} Consumers — Total: {totalConsFlow.toFixed(1)} T/h
-        </h3>
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={filteredConsumers} layout="vertical" margin={{ left: 20 }}>
-            <XAxis type="number" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-            <YAxis dataKey="asset_id" type="category" tick={{ fontSize: 10, fill: '#94a3b8' }} width={70} axisLine={false} tickLine={false} />
-            <Tooltip
-              contentStyle={{ background: '#111827', border: '1px solid #1f2937', borderRadius: 8, fontSize: 11 }}
-              formatter={(v) => [`${v} T/h`, 'Flow']}
-            />
-            <Bar dataKey="total_flow_th" radius={[0, 4, 4, 0]}>
-              {filteredConsumers.map((_, i) => (
-                <Cell key={i} fill={HEADER_COLORS[activeHeader]} fillOpacity={0.7 - i * 0.02} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      {/* Consumer chart + table */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="card">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <div className="text-xs text-txt-3 mb-0.5">By asset</div>
+              <div className="text-sm font-semibold text-txt">{activeHeader} Consumers — {totalConsFlow.toFixed(1)} T/h total</div>
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={filteredConsumers} layout="vertical" margin={{ left: 10, right: 10 }}>
+              <CartesianGrid horizontal={false} stroke="#f0ede8" />
+              <XAxis type="number" tick={{ fontSize: 10, fill: '#9b9b9b' }} axisLine={false} tickLine={false} />
+              <YAxis dataKey="asset_id" type="category" tick={{ fontSize: 10, fill: '#6b6b6b', fontFamily: 'monospace' }} width={68} axisLine={false} tickLine={false} />
+              <Tooltip content={<ChartTip />} />
+              <Bar dataKey="total_flow_th" radius={[0, 4, 4, 0]}>
+                {filteredConsumers.map((_, i) => (
+                  <Cell key={i} fill={color} fillOpacity={0.85 - i * 0.03} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
 
-      {/* Consumer table */}
-      <div className="card overflow-x-auto">
-        <h3 className="text-sm font-semibold text-slate-300 mb-3">Consumer Detail — {activeHeader}</h3>
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-slate-500 border-b border-ems-border">
-              <th className="text-left pb-2 font-medium">Asset</th>
-              <th className="text-right pb-2 font-medium">Flow (T/h)</th>
-              <th className="text-right pb-2 font-medium">Pressure (bar)</th>
-              <th className="text-right pb-2 font-medium">Share %</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredConsumers.map(c => (
-              <tr key={c.asset_id} className="border-b border-ems-border/50 hover:bg-ems-muted/20">
-                <td className="py-2 font-mono text-slate-300">{c.asset_id}</td>
-                <td className="py-2 text-right font-mono" style={{ color: HEADER_COLORS[activeHeader] }}>{c.total_flow_th}</td>
-                <td className="py-2 text-right font-mono text-slate-400">{c.avg_pressure_bar ?? '—'}</td>
-                <td className="py-2 text-right font-mono text-slate-500">
-                  {totalConsFlow > 0 ? ((c.total_flow_th / totalConsFlow) * 100).toFixed(1) : '0.0'}%
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="card overflow-hidden p-0">
+          <div className="px-5 py-4 border-b border-border">
+            <div className="text-xs text-txt-3 mb-0.5">Detailed view</div>
+            <div className="text-sm font-semibold text-txt">{activeHeader} Consumer Detail</div>
+          </div>
+          <div className="overflow-auto max-h-[320px]">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-card border-b border-border">
+                <tr className="text-txt-3">
+                  <th className="text-left px-5 py-2.5 font-medium">Asset</th>
+                  <th className="text-right px-5 py-2.5 font-medium">Flow T/h</th>
+                  <th className="text-right px-5 py-2.5 font-medium">Share</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredConsumers.map(c => (
+                  <tr key={c.asset_id} className="hover:bg-surface transition-colors">
+                    <td className="px-5 py-2.5 font-mono font-semibold text-txt">{c.asset_id}</td>
+                    <td className="px-5 py-2.5 text-right font-mono" style={{ color }}>{c.total_flow_th}</td>
+                    <td className="px-5 py-2.5 text-right text-txt-3">
+                      {totalConsFlow > 0 ? ((c.total_flow_th / totalConsFlow) * 100).toFixed(1) : '0'}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   )

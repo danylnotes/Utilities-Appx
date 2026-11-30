@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { Share2, RefreshCw, AlertTriangle } from 'lucide-react'
+import { RefreshCw, AlertTriangle, Share2 } from 'lucide-react'
 import { network } from '../api/client'
 import NetworkDiagram from '../components/Network/NetworkDiagram'
+import { format } from 'date-fns'
+
+const HDR_COLORS = { HPS: '#dc2626', MPS: '#ea580c', LPS: '#16a34a', T56: '#7c3aed' }
 
 export default function NetworkView() {
   const [status, setStatus] = useState(null)
@@ -13,7 +16,7 @@ export default function NetworkView() {
     try {
       const res = await network.getStatus()
       setStatus(res.data)
-    } catch (e) {}
+    } catch {}
     setLoading(false)
     setLastRefresh(new Date())
   }
@@ -23,105 +26,124 @@ export default function NetworkView() {
   const alarmedNodes = status?.nodes?.filter(n => n.alarm_count > 0) || []
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 max-w-7xl">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-xl font-bold text-white">Utility Network Diagram</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Live steam distribution network — click any node for details</p>
+          <div className="text-xs text-txt-3 mb-0.5">Live steam distribution — click any node for details</div>
+          <h1 className="text-2xl font-bold text-txt">Network Diagram</h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {status?.total_alarms > 0 && (
-            <span className="flex items-center gap-1.5 text-xs text-orange-400 bg-orange-900/20 border border-orange-800/30 px-2 py-1 rounded-lg">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-full">
               <AlertTriangle size={12} />
               {status.total_alarms} alarm{status.total_alarms > 1 ? 's' : ''} active
             </span>
           )}
-          <button onClick={load} className="btn-secondary flex items-center gap-2 text-xs py-1.5">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          <button onClick={load} className="btn-ghost flex items-center gap-1.5 h-8 px-3 text-xs">
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             Refresh
           </button>
         </div>
       </div>
 
-      {/* Legend + alarmed nodes */}
+      {/* Alarmed nodes banner */}
       {alarmedNodes.length > 0 && (
-        <div className="card border border-red-900/40 bg-red-950/10">
-          <h3 className="text-xs font-semibold text-red-400 mb-2 flex items-center gap-1.5">
-            <AlertTriangle size={12} /> Nodes with Active Alarms
-          </h3>
+        <div className="card border border-red-200 bg-red-50">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-6 h-6 rounded-lg bg-red-100 flex items-center justify-center">
+              <AlertTriangle size={12} className="text-red-600" />
+            </div>
+            <span className="text-sm font-semibold text-red-700">Nodes with Active Alarms</span>
+          </div>
           <div className="flex flex-wrap gap-2">
             {alarmedNodes.map(n => (
-              <span key={n.asset_id} className="text-xs font-mono bg-red-900/30 border border-red-700/40 text-red-300 px-2 py-0.5 rounded">
-                {n.asset_id} ({n.alarm_count})
+              <span key={n.asset_id} className="text-xs font-mono bg-red-100 border border-red-200 text-red-700 px-2 py-0.5 rounded-lg">
+                {n.asset_id} <span className="font-bold">({n.alarm_count})</span>
               </span>
             ))}
           </div>
         </div>
       )}
 
-      {/* Main diagram */}
-      <div className="card overflow-hidden">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-xs text-slate-500">
-            Steam network — HPS → MPS → LPS → T56 | Refreshed: {lastRefresh.toLocaleTimeString()}
-          </span>
-          <div className="flex items-center gap-4 text-xs text-slate-500">
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500 inline-block" /> Generators</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> HPS</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500 inline-block" /> MPS</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> LPS</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-lime-500 inline-block" /> T56</span>
+      {/* Main diagram card */}
+      <div className="card overflow-hidden p-0">
+        <div className="px-5 py-3 border-b border-border flex items-center justify-between flex-wrap gap-3">
+          <div className="text-xs text-txt-3">
+            HPS → MPS → LPS → T56 &nbsp;·&nbsp; Refreshed: {format(lastRefresh, 'HH:mm:ss')}
+          </div>
+          <div className="flex items-center gap-4 text-xs text-txt-3">
+            {[['Generators', '#2563eb'], ['HPS', HDR_COLORS.HPS], ['MPS', HDR_COLORS.MPS], ['LPS', HDR_COLORS.LPS], ['T56', HDR_COLORS.T56]].map(([label, color]) => (
+              <span key={label} className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full" style={{ background: color }} />
+                {label}
+              </span>
+            ))}
           </div>
         </div>
 
-        {loading ? (
-          <div className="text-center py-16 text-slate-400 text-sm">Loading network...</div>
-        ) : (
-          <NetworkDiagram networkStatus={status} />
-        )}
+        <div className="p-4">
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-20 gap-3">
+              <div className="w-9 h-9 rounded-full border-2 border-accent/20 border-t-accent animate-spin" />
+              <div className="text-sm text-txt-3">Loading network…</div>
+            </div>
+          ) : (
+            <NetworkDiagram networkStatus={status} />
+          )}
+        </div>
       </div>
 
-      {/* Node status table */}
-      <div className="card overflow-x-auto">
-        <h3 className="text-sm font-semibold text-slate-300 mb-3">Asset Status Summary</h3>
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-slate-500 border-b border-ems-border">
-              <th className="text-left pb-2">Asset</th>
-              <th className="text-left pb-2">Type</th>
-              <th className="text-left pb-2">Header</th>
-              <th className="text-right pb-2">Flow (T/h)</th>
-              <th className="text-right pb-2">Pressure (bar)</th>
-              <th className="text-right pb-2">Alarms</th>
-              <th className="text-right pb-2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(status?.nodes || []).slice(0, 20).map(n => (
-              <tr key={n.asset_id} className="border-b border-ems-border/50 hover:bg-ems-muted/20">
-                <td className="py-1.5 font-mono text-slate-300">{n.asset_id}</td>
-                <td className="py-1.5 text-slate-500 capitalize">{n.asset_type}</td>
-                <td className="py-1.5">
-                  <span className="font-mono text-xs" style={{ color: { HPS: '#ef4444', MPS: '#f97316', LPS: '#22c55e', T56: '#a3e635' }[n.steam_header] }}>
-                    {n.steam_header || '—'}
-                  </span>
-                </td>
-                <td className="py-1.5 text-right font-mono text-slate-300">{n.current_flow_th ?? '—'}</td>
-                <td className="py-1.5 text-right font-mono text-slate-400">{n.current_pressure_bar ?? '—'}</td>
-                <td className="py-1.5 text-right">
-                  {n.alarm_count > 0 ? (
-                    <span className={`badge-${n.alarm_severity}`}>{n.alarm_count}</span>
-                  ) : <span className="text-slate-600">—</span>}
-                </td>
-                <td className="py-1.5 text-right">
-                  <span className={`font-mono ${n.is_operational ? 'text-green-400' : 'text-red-400'}`}>
-                    {n.is_operational ? '● Online' : '● Offline'}
-                  </span>
-                </td>
+      {/* Asset status table */}
+      <div className="card overflow-hidden p-0">
+        <div className="px-5 py-4 border-b border-border">
+          <div className="text-xs text-txt-3 mb-0.5">Live readings</div>
+          <div className="text-sm font-semibold text-txt">Asset Status Summary</div>
+        </div>
+        <div className="overflow-auto max-h-[400px]">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-card border-b border-border">
+              <tr className="text-txt-3">
+                <th className="text-left px-5 py-2.5 font-medium">Asset</th>
+                <th className="text-left px-5 py-2.5 font-medium">Type</th>
+                <th className="text-left px-5 py-2.5 font-medium">Header</th>
+                <th className="text-right px-5 py-2.5 font-medium">Flow (T/h)</th>
+                <th className="text-right px-5 py-2.5 font-medium">Pressure (bar)</th>
+                <th className="text-right px-5 py-2.5 font-medium">Alarms</th>
+                <th className="text-right px-5 py-2.5 font-medium">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {(status?.nodes || []).slice(0, 20).map(n => {
+                const hc = HDR_COLORS[n.steam_header]
+                return (
+                  <tr key={n.asset_id} className="hover:bg-surface transition-colors">
+                    <td className="px-5 py-2.5 font-mono font-semibold text-txt">{n.asset_id}</td>
+                    <td className="px-5 py-2.5 text-txt-3 capitalize">{n.asset_type}</td>
+                    <td className="px-5 py-2.5">
+                      {n.steam_header ? (
+                        <span className="text-xs px-2 py-0.5 rounded-full border font-semibold" style={{ color: hc, borderColor: hc + '40', background: hc + '10' }}>
+                          {n.steam_header}
+                        </span>
+                      ) : <span className="text-txt-3">—</span>}
+                    </td>
+                    <td className="px-5 py-2.5 text-right font-mono text-txt">{n.current_flow_th ?? '—'}</td>
+                    <td className="px-5 py-2.5 text-right font-mono text-txt-2">{n.current_pressure_bar ?? '—'}</td>
+                    <td className="px-5 py-2.5 text-right">
+                      {n.alarm_count > 0 ? (
+                        <span className="badge-critical">{n.alarm_count}</span>
+                      ) : <span className="text-txt-3">—</span>}
+                    </td>
+                    <td className="px-5 py-2.5 text-right">
+                      <span className={`text-xs font-semibold ${n.is_operational ? 'text-green-600' : 'text-red-600'}`}>
+                        ● {n.is_operational ? 'Online' : 'Offline'}
+                      </span>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   )

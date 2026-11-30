@@ -1,8 +1,18 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flame, ChevronRight, Loader2 } from 'lucide-react'
+import { Flame, ChevronRight, Loader2, CheckCircle2 } from 'lucide-react'
 import { auth } from '../api/client'
 import useStore from '../store/useStore'
+
+const DESIGNATION_ICONS = {
+  'Operator':             '⚙️',
+  'Utility Engineer':     '🔧',
+  'Energy Manager':       '⚡',
+  'Maintenance Engineer': '🛠️',
+  'Plant Manager':        '🏭',
+  'Data Analyst':         '📊',
+  'Administrator':        '🔑',
+}
 
 export default function Login() {
   const [designations, setDesignations] = useState([])
@@ -10,80 +20,119 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
-  const { setSession, loadSession } = useStore()
+  const { setSession, sessionToken } = useStore()
 
   useEffect(() => {
-    if (loadSession()) navigate('/', { replace: true })
+    if (sessionToken) navigate('/', { replace: true })
     auth.getDesignations().then(r => setDesignations(r.data.designations)).catch(() => {})
   }, [])
 
   const handleLogin = async () => {
-    if (!selected) { setError('Please select a designation to continue.'); return }
+    if (!selected) { setError('Select a designation to continue.'); return }
     setLoading(true); setError('')
     try {
       const res = await auth.createSession(selected)
       setSession(res.data.session_token, res.data.designation)
       navigate('/', { replace: true })
-    } catch (e) {
+    } catch {
       setError('Failed to create session. Please try again.')
     }
     setLoading(false)
   }
 
   return (
-    <div className="min-h-screen bg-ems-bg flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600/20 border border-blue-700/40 rounded-2xl mb-4">
-            <Flame size={32} className="text-blue-400" />
+    <div className="min-h-screen bg-surface flex">
+      {/* Left decorative panel */}
+      <div className="hidden lg:flex flex-col justify-between w-96 bg-sidebar p-10">
+        <div>
+          <div className="flex items-center gap-3 mb-12">
+            <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center">
+              <Flame size={20} className="text-white" />
+            </div>
+            <div>
+              <div className="text-white font-semibold text-sm">Utilities_Appx</div>
+              <div className="text-[#888] text-xs">Energy Management System</div>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold text-white">Utilities_Appx</h1>
-          <p className="text-sm text-slate-400 mt-1">Energy Management System — Trial Access</p>
-          <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-green-400 bg-green-900/20 border border-green-800/30 px-3 py-1 rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-            System Online
-          </div>
+          <h2 className="text-white text-3xl font-bold leading-tight mb-4">
+            Industrial energy<br />intelligence,<br />simplified.
+          </h2>
+          <p className="text-[#888] text-sm leading-relaxed">
+            Monitor steam headers, power generation, distribution networks, and run scenario simulations — all in one place.
+          </p>
         </div>
+        <div className="space-y-3">
+          {['Real-time steam balance monitoring', 'Power generation analytics', 'Scenario simulation engine', 'Live alarm management'].map(f => (
+            <div key={f} className="flex items-center gap-2.5 text-[#aaa] text-sm">
+              <CheckCircle2 size={14} className="text-accent flex-shrink-0" />
+              {f}
+            </div>
+          ))}
+        </div>
+      </div>
 
-        <div className="card border border-ems-border">
-          <h2 className="text-sm font-semibold text-slate-300 mb-1">Select Your Designation</h2>
-          <p className="text-xs text-slate-500 mb-4">No password required for trial access. Your designation is recorded for all actions.</p>
+      {/* Right login panel */}
+      <div className="flex-1 flex items-center justify-center p-8">
+        <div className="w-full max-w-sm">
+          {/* Mobile logo */}
+          <div className="flex items-center gap-3 mb-8 lg:hidden">
+            <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center">
+              <Flame size={20} className="text-white" />
+            </div>
+            <div>
+              <div className="text-txt font-semibold text-sm">Utilities_Appx</div>
+              <div className="text-txt-3 text-xs">Energy Management System</div>
+            </div>
+          </div>
 
-          <div className="space-y-2 mb-5">
+          <div className="mb-8">
+            <h1 className="text-2xl font-bold text-txt mb-1">Select your role</h1>
+            <p className="text-txt-2 text-sm">No password required for trial access.</p>
+          </div>
+
+          <div className="space-y-2 mb-6">
             {designations.map(d => (
               <button
                 key={d}
                 onClick={() => setSelected(d)}
-                className={`w-full text-left px-4 py-3 rounded-lg border transition-all text-sm ${
+                className={`w-full text-left px-4 py-3 rounded-xl border transition-all text-sm flex items-center justify-between group ${
                   selected === d
-                    ? 'border-blue-600 bg-blue-600/15 text-blue-300'
-                    : 'border-ems-border bg-ems-muted/30 text-slate-300 hover:border-slate-500 hover:bg-ems-muted/50'
+                    ? 'border-accent bg-accent-light text-accent'
+                    : 'border-border bg-card text-txt hover:border-border-strong hover:shadow-card'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span>{d}</span>
-                  {selected === d && <ChevronRight size={16} className="text-blue-400" />}
+                <div className="flex items-center gap-3">
+                  <span className="text-base">{DESIGNATION_ICONS[d] || '👤'}</span>
+                  <span className="font-medium">{d}</span>
                 </div>
+                {selected === d
+                  ? <CheckCircle2 size={16} className="text-accent" />
+                  : <ChevronRight size={15} className="text-txt-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                }
               </button>
             ))}
           </div>
 
-          {error && <p className="text-xs text-red-400 mb-3">{error}</p>}
+          {error && (
+            <div className="mb-4 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+              {error}
+            </div>
+          )}
 
           <button
             onClick={handleLogin}
             disabled={loading || !selected}
-            className="w-full btn-primary flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full btn-primary flex items-center justify-center gap-2 py-3 text-sm font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? <Loader2 size={16} className="animate-spin" /> : null}
-            {loading ? 'Signing in...' : 'Access Dashboard'}
+            {loading ? 'Signing in…' : 'Access Dashboard'}
           </button>
-        </div>
 
-        <p className="text-center text-xs text-slate-600 mt-6">
-          Utilities_Appx v1.0.0 · Trial Mode · Role-based auth coming soon
-        </p>
+          <div className="flex items-center justify-center gap-1.5 mt-6 text-xs text-txt-3">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent inline-block" />
+            System online · Trial mode · v1.0.0
+          </div>
+        </div>
       </div>
     </div>
   )

@@ -1,25 +1,40 @@
 import React, { useEffect, useState } from 'react'
-import { TrendingUp, Calendar } from 'lucide-react'
 import { trends } from '../api/client'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import { format } from 'date-fns'
 
 const PERIODS = [
-  { key: '12h', label: '12 Hours' },
-  { key: '1d',  label: '1 Day' },
-  { key: '7d',  label: '7 Days' },
-  { key: '30d', label: '30 Days' },
-  { key: '1y',  label: '1 Year' },
+  { key: '12h', label: '12h' },
+  { key: '1d',  label: '1D' },
+  { key: '7d',  label: '7D' },
+  { key: '30d', label: '30D' },
+  { key: '1y',  label: '1Y' },
 ]
 const HEADERS = ['HPS', 'MPS', 'LPS', 'T56']
-const HDR_COLORS = { HPS: '#ef4444', MPS: '#f97316', LPS: '#22c55e', T56: '#a3e635' }
+const HDR_COLORS = { HPS: '#dc2626', MPS: '#ea580c', LPS: '#16a34a', T56: '#7c3aed' }
+
+function ChartTip({ active, payload, label, fmt }) {
+  if (!active || !payload?.length) return null
+  return (
+    <div className="bg-card border border-border rounded-xl p-3 shadow-dropdown text-xs">
+      <div className="font-semibold text-txt mb-1.5">{fmt ? fmt(label) : label}</div>
+      {payload.map(p => (
+        <div key={p.name} className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full" style={{ background: p.stroke || p.color }} />
+          <span className="text-txt-2">{p.name}:</span>
+          <span className="font-semibold text-txt">{typeof p.value === 'number' ? p.value.toFixed(2) : p.value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export default function Trends() {
   const [period, setPeriod] = useState('7d')
   const [steamData, setSteamData] = useState([])
   const [powerData, setPowerData] = useState([])
   const [consData, setConsData] = useState([])
-  const [activeTab, setActiveTab] = useState('steam')
+  const [activeTab, setActiveTab] = useState(0)
   const [param, setParam] = useState('flow_th')
 
   useEffect(() => {
@@ -28,120 +43,109 @@ export default function Trends() {
     trends.getConsumption({ period }).then(r => setConsData(r.data)).catch(() => {})
   }, [period, param])
 
-  // Group steam data by header for multi-line chart
   const steamByHeader = HEADERS.reduce((acc, h) => {
-    acc[h] = steamData.filter(d => d.steam_header === h)
+    const raw = steamData.filter(d => d.steam_header === h)
+    const step = Math.ceil(raw.length / 150)
+    acc[h] = raw.filter((_, i) => i % Math.max(1, step) === 0)
     return acc
   }, {})
 
-  // Sample down for readability
-  const downsample = (arr, maxPoints = 200) => {
-    if (arr.length <= maxPoints) return arr
-    const step = Math.ceil(arr.length / maxPoints)
-    return arr.filter((_, i) => i % step === 0)
+  const downsample = (arr, n = 150) => {
+    const step = Math.ceil(arr.length / n)
+    return arr.filter((_, i) => i % Math.max(1, step) === 0)
   }
 
-  const hpsData = downsample(steamByHeader.HPS)
-
-  const formatTs = (ts) => {
+  const formatTs = ts => {
     try {
       const d = new Date(ts)
-      if (period === '12h' || period === '1d') return format(d, 'HH:mm')
-      return format(d, 'dd MMM')
+      return period === '12h' || period === '1d' ? format(d, 'HH:mm') : format(d, 'dd MMM')
     } catch { return ts }
   }
 
+  const tabLabels = ['Steam', 'Power', 'Consumption']
+  const paramLabels = { flow_th: 'Flow (T/h)', pressure_bar: 'Pressure (bar)', temperature_c: 'Temperature (°C)' }
+
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-white">Trends & Historical Analysis</h1>
-        <p className="text-xs text-slate-400 mt-0.5">Time-series data at 12-hour intervals through daily, monthly, and yearly views</p>
+    <div className="space-y-5 max-w-7xl">
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <div className="text-xs text-txt-3 mb-0.5">Historical time-series</div>
+          <h1 className="text-2xl font-bold text-txt">Trends & Analysis</h1>
+        </div>
+        <div className="flex items-center gap-1 bg-card border border-border rounded-full px-1 py-1">
+          {PERIODS.map(p => (
+            <button
+              key={p.key}
+              onClick={() => setPeriod(p.key)}
+              className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors ${period === p.key ? 'bg-txt text-white' : 'text-txt-2 hover:text-txt hover:bg-surface'}`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Period selector */}
-      <div className="flex gap-2 flex-wrap">
-        {PERIODS.map(p => (
+      {/* Tab switcher */}
+      <div className="flex gap-1 p-1 bg-card border border-border rounded-full w-fit">
+        {tabLabels.map((l, i) => (
           <button
-            key={p.key}
-            onClick={() => setPeriod(p.key)}
-            className={`px-3 py-1.5 text-xs rounded-lg border font-medium transition-all ${
-              period === p.key
-                ? 'bg-blue-600/20 border-blue-700/60 text-blue-400'
-                : 'border-ems-border text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab selector */}
-      <div className="flex gap-1 p-1 bg-ems-muted/40 rounded-lg w-fit">
-        {[['steam', 'Steam'], ['power', 'Power'], ['consumption', 'Consumption']].map(([k, l]) => (
-          <button
-            key={k}
-            onClick={() => setActiveTab(k)}
-            className={`px-4 py-1.5 text-xs rounded-md font-medium transition-all ${
-              activeTab === k ? 'bg-ems-card text-slate-100 shadow' : 'text-slate-400 hover:text-slate-200'
-            }`}
+            key={l}
+            onClick={() => setActiveTab(i)}
+            className={`px-5 py-1.5 rounded-full text-sm font-medium transition-colors ${activeTab === i ? 'bg-txt text-white' : 'text-txt-2 hover:text-txt'}`}
           >{l}</button>
         ))}
       </div>
 
-      {activeTab === 'steam' && (
+      {activeTab === 0 && (
         <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <label className="text-xs text-slate-400">Parameter:</label>
-            {[['flow_th', 'Flow (T/h)'], ['pressure_bar', 'Pressure (bar)'], ['temperature_c', 'Temperature (°C)']].map(([k, l]) => (
+          {/* Param selector */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-txt-3">Parameter:</span>
+            {Object.entries(paramLabels).map(([k, l]) => (
               <button
                 key={k}
                 onClick={() => setParam(k)}
-                className={`text-xs px-2 py-1 rounded border ${param === k ? 'border-blue-700/60 text-blue-400 bg-blue-900/20' : 'border-ems-border text-slate-500'}`}
+                className={`text-xs px-3 py-1 rounded-full border font-medium transition-colors ${param === k ? 'bg-accent text-white border-accent' : 'border-border text-txt-2 hover:border-border-strong bg-card'}`}
               >{l}</button>
             ))}
           </div>
 
+          {/* HPS chart */}
           <div className="card">
-            <h3 className="text-sm font-semibold text-slate-300 mb-3">HPS Steam {param === 'flow_th' ? 'Flow' : param === 'pressure_bar' ? 'Pressure' : 'Temperature'} Trend</h3>
-            {hpsData.length === 0 ? (
-              <div className="text-center py-10 text-slate-500 text-sm">No data for selected period</div>
+            <div className="mb-4">
+              <div className="text-xs text-txt-3 mb-0.5">High pressure steam header</div>
+              <div className="text-sm font-semibold text-txt">HPS — {paramLabels[param]}</div>
+            </div>
+            {steamByHeader.HPS.length === 0 ? (
+              <div className="text-center py-10 text-txt-3 text-sm">No data for selected period</div>
             ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <LineChart data={hpsData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                  <XAxis dataKey="timestamp" tickFormatter={formatTs} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{ background: '#111827', border: '1px solid #1f2937', borderRadius: 8, fontSize: 11 }}
-                    labelFormatter={formatTs}
-                  />
-                  <Line type="monotone" dataKey="value" stroke="#ef4444" strokeWidth={1.5} dot={false} name={`HPS ${param}`} />
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={steamByHeader.HPS}>
+                  <CartesianGrid vertical={false} stroke="#f0ede8" />
+                  <XAxis dataKey="timestamp" tickFormatter={formatTs} tick={{ fontSize: 10, fill: '#9b9b9b' }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                  <YAxis tick={{ fontSize: 10, fill: '#9b9b9b' }} axisLine={false} tickLine={false} width={40} />
+                  <Tooltip content={<ChartTip fmt={formatTs} />} />
+                  <Line type="monotone" dataKey="value" stroke={HDR_COLORS.HPS} strokeWidth={1.5} dot={false} name="HPS" />
                 </LineChart>
               </ResponsiveContainer>
             )}
           </div>
 
-          {/* All headers overlay */}
+          {/* All headers */}
           <div className="card">
-            <h3 className="text-sm font-semibold text-slate-300 mb-3">All Headers — Flow Trend</h3>
-            <ResponsiveContainer width="100%" height={260}>
+            <div className="mb-4">
+              <div className="text-xs text-txt-3 mb-0.5">Comparative view</div>
+              <div className="text-sm font-semibold text-txt">All Headers — Flow Trend</div>
+            </div>
+            <ResponsiveContainer width="100%" height={240}>
               <LineChart>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                <XAxis dataKey="timestamp" tickFormatter={formatTs} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ background: '#111827', border: '1px solid #1f2937', borderRadius: 8, fontSize: 11 }} labelFormatter={formatTs} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <CartesianGrid vertical={false} stroke="#f0ede8" />
+                <XAxis dataKey="timestamp" tickFormatter={formatTs} tick={{ fontSize: 10, fill: '#9b9b9b' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: '#9b9b9b' }} axisLine={false} tickLine={false} width={40} />
+                <Tooltip content={<ChartTip fmt={formatTs} />} />
+                <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: '#6b6b6b' }} />
                 {HEADERS.map(h => (
-                  <Line
-                    key={h}
-                    data={downsample(steamByHeader[h])}
-                    type="monotone"
-                    dataKey="value"
-                    stroke={HDR_COLORS[h]}
-                    strokeWidth={1.5}
-                    dot={false}
-                    name={h}
-                  />
+                  <Line key={h} data={steamByHeader[h]} type="monotone" dataKey="value" stroke={HDR_COLORS[h]} strokeWidth={1.5} dot={false} name={h} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -149,51 +153,60 @@ export default function Trends() {
         </div>
       )}
 
-      {activeTab === 'power' && (
+      {activeTab === 1 && (
         <div className="card">
-          <h3 className="text-sm font-semibold text-slate-300 mb-3">Power Generation Trend (MW)</h3>
+          <div className="mb-4">
+            <div className="text-xs text-txt-3 mb-0.5">Generation over time</div>
+            <div className="text-sm font-semibold text-txt">Power Trend</div>
+          </div>
           {powerData.length === 0 ? (
-            <div className="text-center py-10 text-slate-500 text-sm">No power data for selected period</div>
+            <div className="text-center py-10 text-txt-3 text-sm">No power data for selected period</div>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <LineChart data={downsample(powerData)}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                <XAxis dataKey="timestamp" tickFormatter={formatTs} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ background: '#111827', border: '1px solid #1f2937', borderRadius: 8, fontSize: 11 }} labelFormatter={formatTs} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Line type="monotone" dataKey="power_mw" stroke="#3b82f6" strokeWidth={1.5} dot={false} name="Power (MW)" />
-                <Line type="monotone" dataKey="load_pct" stroke="#8b5cf6" strokeWidth={1.5} dot={false} name="Load %" />
+                <CartesianGrid vertical={false} stroke="#f0ede8" />
+                <XAxis dataKey="timestamp" tickFormatter={formatTs} tick={{ fontSize: 10, fill: '#9b9b9b' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: '#9b9b9b' }} axisLine={false} tickLine={false} width={40} />
+                <Tooltip content={<ChartTip fmt={formatTs} />} />
+                <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, color: '#6b6b6b' }} />
+                <Line type="monotone" dataKey="power_mw" stroke="#2563eb" strokeWidth={1.5} dot={false} name="Power (MW)" />
+                <Line type="monotone" dataKey="load_pct" stroke="#7c3aed" strokeWidth={1.5} dot={false} name="Load %" />
               </LineChart>
             </ResponsiveContainer>
           )}
         </div>
       )}
 
-      {activeTab === 'consumption' && (
-        <div className="card overflow-x-auto">
-          <h3 className="text-sm font-semibold text-slate-300 mb-3">Consumption by Asset — {period}</h3>
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-slate-500 border-b border-ems-border">
-                <th className="text-left pb-2">Asset</th>
-                <th className="text-left pb-2">Header</th>
-                <th className="text-right pb-2">Total Flow (T/h)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {consData.sort((a, b) => b.total_flow_th - a.total_flow_th).map((c, i) => (
-                <tr key={i} className="border-b border-ems-border/40 hover:bg-ems-muted/20">
-                  <td className="py-1.5 font-mono text-slate-300">{c.asset_id}</td>
-                  <td className="py-1.5" style={{ color: HDR_COLORS[c.steam_header] || '#94a3b8' }}>{c.steam_header}</td>
-                  <td className="py-1.5 text-right font-mono text-slate-200">{c.total_flow_th}</td>
+      {activeTab === 2 && (
+        <div className="card overflow-hidden p-0">
+          <div className="px-5 py-4 border-b border-border">
+            <div className="text-xs text-txt-3 mb-0.5">By asset</div>
+            <div className="text-sm font-semibold text-txt">Consumption — {period}</div>
+          </div>
+          <div className="overflow-auto max-h-[400px]">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-card border-b border-border">
+                <tr className="text-txt-3">
+                  <th className="text-left px-5 py-2.5 font-medium">Asset</th>
+                  <th className="text-left px-5 py-2.5 font-medium">Header</th>
+                  <th className="text-right px-5 py-2.5 font-medium">Total Flow (T/h)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-xs text-slate-600 mt-3">
-            Note: Historical trend analysis by month and year available after 30+ days of accumulated data.
-          </p>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {consData.sort((a, b) => b.total_flow_th - a.total_flow_th).map((c, i) => (
+                  <tr key={i} className="hover:bg-surface transition-colors">
+                    <td className="px-5 py-2.5 font-mono font-semibold text-txt">{c.asset_id}</td>
+                    <td className="px-5 py-2.5">
+                      <span className="text-xs px-2 py-0.5 rounded-full border font-semibold" style={{ color: HDR_COLORS[c.steam_header], borderColor: HDR_COLORS[c.steam_header] + '40', background: HDR_COLORS[c.steam_header] + '10' }}>
+                        {c.steam_header}
+                      </span>
+                    </td>
+                    <td className="px-5 py-2.5 text-right font-mono text-txt">{c.total_flow_th}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

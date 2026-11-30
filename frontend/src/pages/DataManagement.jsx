@@ -1,16 +1,21 @@
 import React, { useEffect, useState, useRef } from 'react'
-import { Upload, FileText, CheckCircle, XCircle, AlertCircle, Database, Loader2 } from 'lucide-react'
+import { Upload, FileText, CheckCircle2, XCircle, AlertCircle, Database, Loader2, RefreshCw, CloudUpload } from 'lucide-react'
 import { upload as uploadApi } from '../api/client'
 import useStore from '../store/useStore'
 import { format } from 'date-fns'
 
 const STATUS_ICON = {
-  valid: <CheckCircle size={14} className="text-green-400" />,
-  warning: <AlertCircle size={14} className="text-yellow-400" />,
-  error: <XCircle size={14} className="text-red-400" />,
-  pending: <Loader2 size={14} className="text-slate-400 animate-spin" />,
+  valid:   <CheckCircle2 size={14} className="text-green-500" />,
+  warning: <AlertCircle  size={14} className="text-amber-500" />,
+  error:   <XCircle      size={14} className="text-red-500" />,
+  pending: <Loader2      size={14} className="text-txt-3 animate-spin" />,
 }
-const STATUS_COLOR = { valid: 'text-green-400', warning: 'text-yellow-400', error: 'text-red-400', pending: 'text-slate-400' }
+const STATUS_BADGE = {
+  valid:   'bg-green-50 text-green-700 border-green-200',
+  warning: 'bg-amber-50 text-amber-700 border-amber-200',
+  error:   'bg-red-50 text-red-700 border-red-200',
+  pending: 'bg-surface text-txt-3 border-border',
+}
 
 export default function DataManagement() {
   const [uploads, setUploads] = useState([])
@@ -21,19 +26,16 @@ export default function DataManagement() {
   const { designation } = useStore()
 
   const loadUploads = () => uploadApi.getAll().then(r => setUploads(r.data)).catch(() => {})
-
   useEffect(() => { loadUploads() }, [])
 
   const handleFiles = async (files) => {
     if (!files?.length) return
     const file = files[0]
-    const allowed = ['.xlsx', '.xls', '.csv', '.txt']
     const ext = file.name.split('.').pop()?.toLowerCase()
-    if (!allowed.includes(`.${ext}`)) {
-      setUploadResult({ type: 'error', message: `File type .${ext} is not supported. Allowed: ${allowed.join(', ')}` })
+    if (!['xlsx', 'xls', 'csv', 'txt'].includes(ext)) {
+      setUploadResult({ type: 'error', message: `File type .${ext} is not supported. Use .xlsx, .xls, .csv, or .txt` })
       return
     }
-
     const fd = new FormData()
     fd.append('file', file)
     fd.append('designation', designation)
@@ -43,21 +45,21 @@ export default function DataManagement() {
       setUploadResult({ type: res.data.validation_status, data: res.data })
       loadUploads()
     } catch (e) {
-      setUploadResult({ type: 'error', message: e.response?.data?.detail || 'Upload failed' })
+      setUploadResult({ type: 'error', message: e.response?.data?.detail || 'Upload failed. Please try again.' })
     }
     setUploading(false)
   }
 
-  const handleDrop = (e) => {
-    e.preventDefault(); setDragOver(false)
-    handleFiles(e.dataTransfer.files)
-  }
-
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-white">Data Management</h1>
-        <p className="text-xs text-slate-400 mt-0.5">Upload, validate, and manage operational datasets — Excel, CSV, TXT, OCR-extracted</p>
+    <div className="space-y-5 max-w-7xl">
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="text-xs text-txt-3 mb-0.5">Upload, validate, and audit datasets</div>
+          <h1 className="text-2xl font-bold text-txt">Data Management</h1>
+        </div>
+        <button onClick={loadUploads} className="btn-ghost flex items-center gap-1.5 h-8 px-3 text-xs">
+          <RefreshCw size={12} /> Refresh
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -65,132 +67,131 @@ export default function DataManagement() {
         <div className="space-y-4">
           <div
             className={`card border-2 border-dashed transition-all cursor-pointer ${
-              dragOver ? 'border-blue-500 bg-blue-900/10' : 'border-ems-border hover:border-slate-500'
+              dragOver ? 'border-accent bg-accent-light' : 'border-border hover:border-border-strong hover:bg-surface/50'
             }`}
             onDragOver={e => { e.preventDefault(); setDragOver(true) }}
             onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
+            onDrop={e => { e.preventDefault(); setDragOver(false); handleFiles(e.dataTransfer.files) }}
             onClick={() => fileRef.current?.click()}
           >
             <div className="text-center py-8">
               {uploading ? (
-                <Loader2 size={32} className="text-blue-400 mx-auto mb-3 animate-spin" />
+                <>
+                  <div className="w-12 h-12 rounded-full border-2 border-accent/20 border-t-accent animate-spin mx-auto mb-3" />
+                  <div className="text-sm font-medium text-txt">Uploading and validating…</div>
+                </>
               ) : (
-                <Upload size={32} className="text-slate-500 mx-auto mb-3" />
+                <>
+                  <div className="w-12 h-12 rounded-2xl bg-surface border border-border flex items-center justify-center mx-auto mb-3">
+                    <CloudUpload size={22} className={dragOver ? 'text-accent' : 'text-txt-3'} />
+                  </div>
+                  <div className="text-sm font-semibold text-txt mb-1">Drop file here or click to browse</div>
+                  <div className="text-xs text-txt-3">.xlsx · .xls · .csv · .txt · Max 50 MB</div>
+                </>
               )}
-              <p className="text-sm font-medium text-slate-300">
-                {uploading ? 'Uploading and validating...' : 'Drop file here or click to browse'}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">Supported: .xlsx, .xls, .csv, .txt</p>
-              <p className="text-xs text-slate-600 mt-0.5">Max {50} MB · OCR text files accepted</p>
             </div>
           </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".xlsx,.xls,.csv,.txt"
-            className="hidden"
-            onChange={e => handleFiles(e.target.files)}
-          />
+          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.txt" className="hidden" onChange={e => handleFiles(e.target.files)} />
 
-          {/* Upload result */}
+          {/* Result */}
           {uploadResult && (
-            <div className={`card border ${
-              uploadResult.type === 'valid' ? 'border-green-800/40 bg-green-950/10' :
-              uploadResult.type === 'warning' ? 'border-yellow-800/40 bg-yellow-950/10' :
-              'border-red-800/40 bg-red-950/10'
-            }`}>
+            <div className={`card border ${uploadResult.type === 'valid' ? 'border-green-200 bg-green-50' : uploadResult.type === 'warning' ? 'border-amber-200 bg-amber-50' : 'border-red-200 bg-red-50'}`}>
               <div className="flex items-center gap-2 mb-2">
                 {STATUS_ICON[uploadResult.type] || STATUS_ICON.error}
-                <span className={`text-sm font-semibold ${STATUS_COLOR[uploadResult.type] || 'text-red-400'}`}>
-                  {uploadResult.type === 'valid' ? 'Upload Successful' :
-                   uploadResult.type === 'warning' ? 'Upload with Warnings' : 'Upload Failed'}
+                <span className={`text-sm font-semibold ${uploadResult.type === 'valid' ? 'text-green-700' : uploadResult.type === 'warning' ? 'text-amber-700' : 'text-red-700'}`}>
+                  {uploadResult.type === 'valid' ? 'Upload Successful' : uploadResult.type === 'warning' ? 'Uploaded with Warnings' : 'Upload Failed'}
                 </span>
               </div>
               {uploadResult.data ? (
-                <div className="text-xs text-slate-400 space-y-1">
-                  <div>File: <span className="text-slate-200">{uploadResult.data.original_filename}</span></div>
-                  <div>Rows imported: <span className="text-slate-200 font-mono">{uploadResult.data.rows_imported}</span></div>
+                <div className="text-xs text-txt-2 space-y-1.5">
+                  <div className="flex justify-between"><span className="text-txt-3">File</span><span className="font-medium font-mono truncate max-w-[140px]">{uploadResult.data.original_filename}</span></div>
+                  <div className="flex justify-between"><span className="text-txt-3">Rows imported</span><span className="font-semibold">{uploadResult.data.rows_imported}</span></div>
                   {uploadResult.data.data_timestamp && (
-                    <div>Data timestamp: <span className="text-slate-200 font-mono">{format(new Date(uploadResult.data.data_timestamp), 'dd MMM yyyy HH:mm')}</span></div>
+                    <div className="flex justify-between"><span className="text-txt-3">Data timestamp</span><span className="font-mono">{format(new Date(uploadResult.data.data_timestamp), 'dd MMM yyyy HH:mm')}</span></div>
                   )}
-                  {uploadResult.data.validation_notes && (
-                    <div className="mt-2 text-slate-500 italic">{uploadResult.data.validation_notes}</div>
-                  )}
+                  {uploadResult.data.validation_notes && <div className="text-txt-3 mt-2 italic">{uploadResult.data.validation_notes}</div>}
                 </div>
               ) : (
-                <p className="text-xs text-slate-400">{uploadResult.message}</p>
+                <p className="text-xs text-txt-2">{uploadResult.message}</p>
               )}
             </div>
           )}
 
-          {/* Instructions */}
+          {/* Format guide */}
           <div className="card">
-            <h3 className="text-xs font-semibold text-slate-300 mb-2">Expected Data Format</h3>
-            <div className="text-xs text-slate-500 space-y-1 font-mono">
-              <div className="text-slate-400 font-bold">Columns (auto-detected):</div>
-              <div>• timestamp — date/time of reading</div>
-              <div>• asset_id — equipment tag</div>
-              <div>• steam_header — HPS/MPS/LPS/T56</div>
-              <div>• flow_th — flow in T/h</div>
-              <div>• pressure_bar — pressure in bar</div>
-              <div>• temperature_c — temperature °C</div>
+            <div className="text-xs font-semibold text-txt mb-3">Expected Columns</div>
+            <div className="space-y-2">
+              {[
+                { col: 'timestamp', desc: 'Date/time of reading' },
+                { col: 'asset_id',  desc: 'Equipment tag' },
+                { col: 'steam_header', desc: 'HPS · MPS · LPS · T56' },
+                { col: 'flow_th',   desc: 'Steam flow in T/h' },
+                { col: 'pressure_bar', desc: 'Pressure in bar' },
+                { col: 'temperature_c', desc: 'Temperature in °C' },
+              ].map(r => (
+                <div key={r.col} className="flex items-center gap-3">
+                  <code className="text-xs bg-surface border border-border px-2 py-0.5 rounded font-mono text-accent">{r.col}</code>
+                  <span className="text-xs text-txt-3">{r.desc}</span>
+                </div>
+              ))}
             </div>
+            <div className="mt-3 text-xs text-txt-3">Columns are auto-detected — exact name match not required.</div>
           </div>
         </div>
 
-        {/* Upload history */}
-        <div className="lg:col-span-2 card overflow-x-auto">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-slate-300 flex items-center gap-2">
-              <Database size={14} className="text-blue-400" /> Upload History &amp; Audit Trail
-            </h3>
-            <button onClick={loadUploads} className="text-xs btn-secondary py-1 px-2">Refresh</button>
+        {/* Audit trail */}
+        <div className="lg:col-span-2 card overflow-hidden p-0">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+            <div>
+              <div className="text-xs text-txt-3 mb-0.5">Complete history</div>
+              <div className="text-sm font-semibold text-txt">Upload Audit Trail</div>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-txt-3">
+              <Database size={12} />
+              {uploads.length} record{uploads.length !== 1 ? 's' : ''}
+            </div>
           </div>
 
           {uploads.length === 0 ? (
-            <div className="text-center py-10">
-              <FileText size={32} className="text-slate-700 mx-auto mb-2" />
-              <p className="text-sm text-slate-500">No uploads yet. Upload a file to get started.</p>
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-surface border border-border flex items-center justify-center mb-3">
+                <FileText size={24} className="text-txt-3" />
+              </div>
+              <div className="font-semibold text-txt">No uploads yet</div>
+              <div className="text-sm text-txt-3 mt-1">Upload a file to begin tracking data ingestion.</div>
             </div>
           ) : (
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-slate-500 border-b border-ems-border">
-                  <th className="text-left pb-2">File</th>
-                  <th className="text-left pb-2">By</th>
-                  <th className="text-right pb-2">Size</th>
-                  <th className="text-right pb-2">Rows</th>
-                  <th className="text-left pb-2">Data TS</th>
-                  <th className="text-left pb-2">Uploaded</th>
-                  <th className="text-left pb-2">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {uploads.map(u => (
-                  <tr key={u.id} className="border-b border-ems-border/40 hover:bg-ems-muted/20">
-                    <td className="py-2 font-mono text-slate-300 max-w-xs truncate" title={u.original_filename}>
-                      {u.original_filename}
-                    </td>
-                    <td className="py-2 text-slate-500">{u.designation}</td>
-                    <td className="py-2 text-right font-mono text-slate-400">{u.file_size_kb.toFixed(1)} KB</td>
-                    <td className="py-2 text-right font-mono text-slate-300">{u.rows_imported}</td>
-                    <td className="py-2 font-mono text-slate-500 text-xs">
-                      {u.data_timestamp ? format(new Date(u.data_timestamp), 'dd MMM HH:mm') : '—'}
-                    </td>
-                    <td className="py-2 font-mono text-slate-500 text-xs">
-                      {format(new Date(u.uploaded_at), 'dd MMM HH:mm')}
-                    </td>
-                    <td className="py-2">
-                      <div className="flex items-center gap-1">
-                        {STATUS_ICON[u.validation_status]}
-                        <span className={`${STATUS_COLOR[u.validation_status]} capitalize`}>{u.validation_status}</span>
-                      </div>
-                    </td>
+            <div className="overflow-auto max-h-[480px]">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-card border-b border-border">
+                  <tr className="text-txt-3">
+                    <th className="text-left px-5 py-2.5 font-medium">File</th>
+                    <th className="text-left px-5 py-2.5 font-medium">By</th>
+                    <th className="text-right px-5 py-2.5 font-medium">Rows</th>
+                    <th className="text-left px-5 py-2.5 font-medium">Uploaded</th>
+                    <th className="text-left px-5 py-2.5 font-medium">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {uploads.map(u => (
+                    <tr key={u.id} className="hover:bg-surface transition-colors">
+                      <td className="px-5 py-3 font-mono font-semibold text-txt max-w-[200px] truncate" title={u.original_filename}>
+                        {u.original_filename}
+                      </td>
+                      <td className="px-5 py-3 text-txt-2">{u.designation}</td>
+                      <td className="px-5 py-3 text-right font-mono font-semibold text-txt">{u.rows_imported}</td>
+                      <td className="px-5 py-3 text-txt-3 font-mono">{format(new Date(u.uploaded_at), 'dd MMM HH:mm')}</td>
+                      <td className="px-5 py-3">
+                        <span className={`inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-full border font-semibold capitalize ${STATUS_BADGE[u.validation_status] || STATUS_BADGE.pending}`}>
+                          {STATUS_ICON[u.validation_status]}
+                          {u.validation_status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>
