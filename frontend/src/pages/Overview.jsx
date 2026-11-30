@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Flame, Zap, AlertTriangle, Activity, Droplets, TrendingUp, ArrowUpRight, MoreHorizontal } from 'lucide-react'
+import { Flame, Zap, AlertTriangle, Activity, Droplets, TrendingUp, ArrowUpRight, MoreHorizontal, Wind, Gauge } from 'lucide-react'
 import KPICard from '../components/KPI/KPICard'
 import { dashboard, alarms as alarmsApi, steam } from '../api/client'
 import useStore from '../store/useStore'
@@ -189,6 +189,37 @@ export default function Overview() {
             </div>
           )
         })}
+      </div>
+
+      {/* Other Utilities summary */}
+      <div>
+        <div className="text-xs text-txt-3 mb-0.5">Live snapshot</div>
+        <div className="text-sm font-semibold text-txt mb-3">Other Utilities</div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { label: 'Nitrogen',      icon: Wind,     color: '#2563eb', value: '4 820', unit: 'Nm³/h',  sub: 'Supply · 6.8 bar',   ok: true  },
+            { label: 'Fuel Gas',      icon: Flame,    color: '#ea580c', value: '1.84',  unit: 'MMSCFD', sub: 'Supply · 3.5 bar',   ok: true  },
+            { label: 'Fuel Oil',      icon: Droplets, color: '#7c3aed', value: '12.4',  unit: 'T/h',    sub: 'Tank level 74%',     ok: true  },
+            { label: 'Instr. Air',    icon: Gauge,    color: '#0d9488', value: '12 400',unit: 'Nm³/h',  sub: 'Dew pt −40 °C',     ok: true  },
+          ].map(({ label, icon: Icon, color, value, unit, sub, ok }) => (
+            <div key={label} className="card flex items-center gap-4">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: color + '18' }}>
+                <Icon size={18} style={{ color }} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs text-txt-3 mb-0.5">{label}</div>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-lg font-bold text-txt font-mono">{value}</span>
+                  <span className="text-xs text-txt-3">{unit}</span>
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className={`w-1.5 h-1.5 rounded-full ${ok ? 'bg-green-500' : 'bg-red-500'}`} />
+                  <span className="text-[10px] text-txt-3">{sub}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )
